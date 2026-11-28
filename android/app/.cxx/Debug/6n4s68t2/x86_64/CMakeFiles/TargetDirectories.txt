@@ -1,0 +1,2 @@
+D:/NDTS/Nahla-Tawsil/android/app/.cxx/Debug/6n4s68t2/x86_64/CMakeFiles/edit_cache.dir
+D:/NDTS/Nahla-Tawsil/android/app/.cxx/Debug/6n4s68t2/x86_64/CMakeFiles/rebuild_cache.dir

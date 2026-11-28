@@ -1,0 +1,2 @@
+D:/NDTS/Nahla-Tawsil/android/app/.cxx/RelWithDebInfo/k5c3j6c3/x86/CMakeFiles/edit_cache.dir
+D:/NDTS/Nahla-Tawsil/android/app/.cxx/RelWithDebInfo/k5c3j6c3/x86/CMakeFiles/rebuild_cache.dir
