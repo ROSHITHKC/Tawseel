@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Flutter splash's coffee colours (AppColors.espresso, espresso1 and
+         espresso2), so the native launch screen matches it. -->
+    <color name="splash_top">#1E150E</color>
+    <color name="splash_middle">#231A11</color>
+    <color name="splash_bottom">#2B2117</color>
+    <!-- Android 12 and later: one colour behind the app icon -->
+    <color name="splash_background">#231A11</color>
+</resources>

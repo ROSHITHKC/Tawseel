@@ -18,16 +18,7 @@ class FuelScreenCntrl extends GetxController
   var radioItem = ''.obs;
   var id = 1.obs;
   RxBool isLoading = false.obs;
-  //------------------ Function to update the selected value
-  void updateRadioValue(int value, String label) {
-    id.value = value;
-    radioItem.value = label;
-    stationNameController.text = radioItem.value;
-    Get.back();
-  }
-
-  /// Picks the fuel station (the station buttons on the Fuel screen; unlike
-  /// [updateRadioValue] there's no dialog to close).
+  /// Picks the fuel station (the station buttons on the Fuel screen).
   void selectStation(int value, String label) {
     id.value = value;
     radioItem.value = label;

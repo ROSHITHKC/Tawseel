@@ -62,10 +62,6 @@ android {
         coreLibraryDesugaringEnabled true
     }
 
-    kotlinOptions {
-        jvmTarget = '11'
-    }
-
     sourceSets {
         main.java.srcDirs += 'src/main/kotlin'
     }
@@ -104,6 +100,14 @@ android {
             // The release key when key.properties is set up, else the debug key
             signingConfig(hasReleaseKey ? signingConfigs.release : signingConfigs.debug)
         }
+    }
+}
+
+// Kotlin's target, the same as Java's above. (Kotlin 2.2 replaced the
+// android { kotlinOptions { jvmTarget = '11' } } block with this one.)
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
     }
 }
 

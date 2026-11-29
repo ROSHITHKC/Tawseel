@@ -411,7 +411,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                                     : DateFormat('EEEE, d MMMM')
                                         .format(DateTime.now())
                                         .toUpperCase(),
-                                amount: _amountFormat.format(daySummary),
+                                // A dash, not 0.00, until a load has worked
+                                amount: _loadedOnce
+                                    ? _amountFormat.format(daySummary)
+                                    : '\u2014',
                                 currency: currencY,
                                 hideAmounts: hideAmounts,
                                 loading: isLoading.value && !_loadedOnce,
@@ -513,8 +516,10 @@ class _DashboardScreenState extends State<DashboardScreen>
   //---------------------------------------------------------------------- Dashboard details API
 
   /// Loads today's summary without blocking the screen: the first load shows
-  /// skeletons, later refreshes keep the figures on screen. Returns true when
-  /// it succeeded, so a refresh only moves "last updated" on real success.
+  /// skeletons, later refreshes keep the figures on screen. A failed load
+  /// (no connection, an HTTP error, or the server refusing with error: true)
+  /// keeps the last figures and shows why, with Retry. Returns true when it
+  /// succeeded, so a refresh only moves "last updated" on real success.
   Future<bool> fetchDashboardData(String type) async {
     isLoading.value = true;
     if (mounted) setState(() {});
@@ -545,6 +550,15 @@ class _DashboardScreenState extends State<DashboardScreen>
         }
         if (response.statusCode != 200) {
           failure = serverErrorMessage(response.statusCode);
+          return;
+        }
+        // A refusal (error: true), or a reply that isn't the summary: nothing
+        // is saved or shown from it. The figures on screen stay, and the
+        // snackbar shows the server's message with Retry.
+        if (jsonResponse is! Map ||
+            '${jsonResponse['error']}'.toLowerCase() == 'true') {
+          failure = serverMessage(jsonResponse,
+              "Couldn't load today's figures. Please try again.");
           return;
         }
 

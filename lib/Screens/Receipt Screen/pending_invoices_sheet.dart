@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:nahlatawsil/Model%20Class/ReceiptModel/pending_invoice.dart';
@@ -9,7 +11,8 @@ import 'package:nahlatawsil/Util/Widgets/sales_doc.dart' show DocColors;
 
 // Cash Receipts against invoices: the customer's pending invoices, to settle
 // with the receipt. Step 1 ticks the invoices; step 2 takes the amount
-// received for each, with the total.
+// received for each, with the total. In step 2 a total can also be split over
+// the ticked invoices, oldest first.
 
 const List<FontFeature> _tabular = [FontFeature.tabularFigures()];
 
@@ -99,11 +102,20 @@ class _PendingInvoicesSheetState extends State<_PendingInvoicesSheet> {
   /// amount chosen before, else the whole balance.
   final Map<String, TextEditingController> _amounts = {};
 
+  /// Step 2's "Split a total" field: the amount received, spread over the
+  /// ticked invoices oldest first ([_splitTotal]).
+  final TextEditingController _total = TextEditingController();
+
+  /// Under the split field: what the split did, or why it couldn't.
+  String? _splitMessage;
+  bool _splitMessageIsError = false;
+
   @override
   void dispose() {
     for (final TextEditingController field in _amounts.values) {
       field.dispose();
     }
+    _total.dispose();
     super.dispose();
   }
 
@@ -156,6 +168,78 @@ class _PendingInvoicesSheetState extends State<_PendingInvoicesSheet> {
     return null;
   }
 
+  /// [invoices] oldest first (by date; in the list's order when the dates
+  /// are the same or missing).
+  List<PendingInvoice> _oldestFirst(List<PendingInvoice> invoices) {
+    final Map<String, int> place = {
+      for (int i = 0; i < invoices.length; i++) invoices[i].id: i,
+    };
+    return List<PendingInvoice>.of(invoices)
+      ..sort((a, b) {
+        final DateTime? da = a.date;
+        final DateTime? db = b.date;
+        if (da != null && db != null && da != db) return da.compareTo(db);
+        if (da == null && db != null) return 1;
+        if (da != null && db == null) return -1;
+        return place[a.id]!.compareTo(place[b.id]!);
+      });
+  }
+
+  /// Spreads the amount in the split field over the ticked invoices, oldest
+  /// first: each gets its whole balance until the amount runs out, and the
+  /// last one gets the rest. Invoices the amount doesn't reach are unticked.
+  /// The amounts can still be changed afterwards.
+  void _splitTotal() {
+    final double? amount = parseAmount(_total.text);
+    if (amount == null) {
+      setState(() {
+        _splitMessage = 'Enter the total received';
+        _splitMessageIsError = true;
+      });
+      return;
+    }
+    final List<PendingInvoice> chosen = _chosen;
+    int left = (amount * 100).round();
+    final int balances =
+        chosen.fold<int>(0, (sum, invoice) => sum + invoice.balanceCents);
+    if (left > balances) {
+      setState(() {
+        _splitMessage = 'More than these invoices\' balance '
+            '(${formatAmount(balances / 100)})';
+        _splitMessageIsError = true;
+      });
+      return;
+    }
+    final List<String> leftOut = [];
+    for (final PendingInvoice invoice in _oldestFirst(chosen)) {
+      if (left <= 0) {
+        _ticked.remove(invoice.id);
+        leftOut.add(invoice.number);
+        continue;
+      }
+      final int cents = math.min(left, invoice.balanceCents);
+      _amountField(invoice).text = centsText(cents);
+      left -= cents;
+    }
+    _total.clear();
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _splitMessage = leftOut.isEmpty
+          ? 'Split oldest first.'
+          : 'Split oldest first. Not reached, so left out: '
+              '${leftOut.join(', ')}.';
+      _splitMessageIsError = false;
+    });
+  }
+
+  /// Back from the amounts to the invoices.
+  void _backToInvoices() {
+    setState(() {
+      _amountsStep = false;
+      _splitMessage = null;
+    });
+  }
+
   void _close([List<InvoiceAllocation>? result]) {
     Navigator.of(context).pop(result);
   }
@@ -177,7 +261,7 @@ class _PendingInvoicesSheetState extends State<_PendingInvoicesSheet> {
       // Back from the amounts goes back to the invoices
       canPop: !_amountsStep,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && _amountsStep) setState(() => _amountsStep = false);
+        if (!didPop && _amountsStep) _backToInvoices();
       },
       child: Padding(
         // Above the keyboard
@@ -289,31 +373,50 @@ class _PendingInvoicesSheetState extends State<_PendingInvoicesSheet> {
         _SheetTitle(
           title: 'Amount for each invoice',
           subtitle: widget.customer,
-          onBack: () => setState(() => _amountsStep = false),
+          onBack: _backToInvoices,
           onClose: _close,
         ),
         const SizedBox(height: 12),
-        Text(
-          'Each starts at its balance. Change it for a part payment.',
-          style: _inter(12.5, FontWeight.w500, DocColors.muted, height: 1.35),
-        ),
-        const SizedBox(height: 10),
+        // The hint and the split box scroll with the invoices, so the
+        // keyboard never pushes the Done button off a small screen
         Flexible(
-          child: ListView.separated(
+          child: ListView(
             shrinkWrap: true,
             padding: EdgeInsets.zero,
-            itemCount: chosen.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 8),
-            itemBuilder: (context, index) {
-              final PendingInvoice invoice = chosen[index];
-              return _InvoiceAmountRow(
-                invoice: invoice,
-                controller: _amountField(invoice),
-                problem: _problemOf(invoice),
-                last: index == chosen.length - 1,
-                onChanged: () => setState(() {}),
-              );
-            },
+            children: [
+              Text(
+                'Each starts at its balance. Change it for a part payment, '
+                'or split a total below.',
+                style: _inter(12.5, FontWeight.w500, DocColors.muted,
+                    height: 1.35),
+              ),
+              const SizedBox(height: 10),
+              _SplitTotalBox(
+                controller: _total,
+                message: _splitMessage,
+                messageIsError: _splitMessageIsError,
+                onSplit: _splitTotal,
+                onChanged: () {
+                  // Typing again clears the old message
+                  if (_splitMessage != null) {
+                    setState(() => _splitMessage = null);
+                  }
+                },
+              ),
+              for (int index = 0; index < chosen.length; index++) ...[
+                const SizedBox(height: 8),
+                _InvoiceAmountRow(
+                  // Each row keeps its own field when a split leaves
+                  // invoices out
+                  key: ValueKey<String>(chosen[index].id),
+                  invoice: chosen[index],
+                  controller: _amountField(chosen[index]),
+                  problem: _problemOf(chosen[index]),
+                  last: index == chosen.length - 1,
+                  onChanged: () => setState(() {}),
+                ),
+              ],
+            ],
           ),
         ),
         const SizedBox(height: 12),
@@ -627,6 +730,128 @@ class _TickBox extends StatelessWidget {
   }
 }
 
+/// "Split a total": the amount received, spread over the ticked invoices
+/// oldest first when Split is tapped, with a line saying what it did.
+class _SplitTotalBox extends StatelessWidget {
+  final TextEditingController controller;
+  final String? message;
+  final bool messageIsError;
+  final VoidCallback onSplit;
+  final VoidCallback onChanged;
+
+  const _SplitTotalBox({
+    required this.controller,
+    required this.message,
+    required this.messageIsError,
+    required this.onSplit,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final String? message = this.message;
+    final BorderRadius radius = BorderRadius.circular(12);
+    final OutlineInputBorder idle = OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: const BorderSide(color: DocColors.chipBorder),
+    );
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      decoration: BoxDecoration(
+        color: DocColors.beige,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Split a total',
+                      style: _inter(13.5, FontWeight.w600, DocColors.ink),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Oldest invoice first',
+                      style: _inter(11.5, FontWeight.w500, DocColors.muted),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 112,
+                child: TextField(
+                  controller: controller,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: const [AmountInputFormatter()],
+                  textInputAction: TextInputAction.done,
+                  textAlign: TextAlign.right,
+                  onChanged: (_) => onChanged(),
+                  onSubmitted: (_) => onSplit(),
+                  cursorColor: AppColors.customClr,
+                  style: _inter(15, FontWeight.w700, DocColors.ink,
+                      features: _tabular),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: '0.00',
+                    hintStyle:
+                        _inter(15, FontWeight.w700, const Color(0xFFD5CCC1)),
+                    filled: true,
+                    fillColor: Colors.white,
+                    contentPadding: const EdgeInsets.fromLTRB(10, 11, 10, 11),
+                    border: idle,
+                    enabledBorder: idle,
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: radius,
+                      borderSide: const BorderSide(
+                          color: AppColors.customClr, width: 1.5),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Material(
+                color: DocColors.selected,
+                borderRadius: radius,
+                child: InkWell(
+                  borderRadius: radius,
+                  onTap: onSplit,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
+                    child: Text(
+                      'Split',
+                      style: _inter(13.5, FontWeight.w600, Colors.white),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (message != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              message,
+              style: _inter(
+                12,
+                FontWeight.w500,
+                messageIsError ? DocColors.alert : DocColors.bronze,
+                height: 1.35,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// A chosen invoice with its balance and the field for the amount received
 /// for it.
 class _InvoiceAmountRow extends StatelessWidget {
@@ -641,6 +866,7 @@ class _InvoiceAmountRow extends StatelessWidget {
   final VoidCallback onChanged;
 
   const _InvoiceAmountRow({
+    super.key,
     required this.invoice,
     required this.controller,
     required this.problem,

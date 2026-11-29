@@ -1,12 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modify this file to customize your launch splash screen -->
+<!-- Native launch screen (Android 11 and older), shown until Flutter draws the
+     splash (lib/Screens/Splash Screen/splash.dart). It copies that splash: the
+     coffee gradient, the soft glow and the Nahla Tawseel logo 230 dp wide, in
+     the middle, so the app opens without a white flash. Android 12 and later
+     use values-v31/styles.xml instead. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/white" />
-
-    <!-- You can insert your own image assets here -->
-    <!-- <item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="@color/splash_top"
+                android:centerColor="@color/splash_middle"
+                android:endColor="@color/splash_bottom" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.5"
+                android:centerY="0.475"
+                android:gradientRadius="80%p"
+                android:startColor="#596D573F"
+                android:endColor="#00231A11" />
+        </shape>
+    </item>
+    <item>
         <bitmap
             android:gravity="center"
-            android:src="@mipmap/launch_image" />
-    </item> -->
+            android:src="@drawable/launch_logo" />
+    </item>
 </layer-list>

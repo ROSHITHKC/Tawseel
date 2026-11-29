@@ -31,20 +31,18 @@ class VehicleTrackingScreenCntrl extends GetxController
     super.onInit();
   }
 
-  //------------------getTodayOrTomorrow
-  String getTodayOrTomorrow() {
-    final now = DateTime.now();
-    final cutoffTime =
-        DateTime(now.year, now.month, now.day, 4, 0); // 4:00 AM today
-    DateTime displayDate;
-    if (now.isAfter(cutoffTime)) {
-      displayDate = now;
-      // After 4AM → show tomorrow
-    } else {
-      // Before 4AM → show today
-      displayDate = now.add(const Duration(days: 1));
-    }
-    return DateFormat('yyyy-MM-dd').format(displayDate); // Format as needed
+  //------------------getReadingDate
+  /// The day a reading is saved for, as yyyy-MM-dd. A working day runs from
+  /// 4 AM to 4 AM: a reading made after midnight but before 4 AM (a late
+  /// finish) counts for the day before, from 4 AM for today. (Readings made
+  /// before 4 AM used to be dated the next day.)
+  String getReadingDate() {
+    final DateTime now = DateTime.now();
+    // DateTime(y, m, 0) is the last day of the month before.
+    final DateTime day = now.hour < 4
+        ? DateTime(now.year, now.month, now.day - 1)
+        : DateTime(now.year, now.month, now.day);
+    return DateFormat('yyyy-MM-dd').format(day);
   }
 
   //------------------image
@@ -132,7 +130,7 @@ class VehicleTrackingScreenCntrl extends GetxController
   //     final headers = {'Content-Type': 'application/json'};
   //     final body = {
   //       'UserToken': token,
-  //       "TransactionDate": getTodayOrTomorrow(),
+  //       "TransactionDate": getReadingDate(),
   //       "VehicleNumber": vehicleNoController.text,
   //       "TotalKM": vehicleKMController.text,
   //       "imageBase": base64Image
@@ -239,7 +237,7 @@ class VehicleTrackingScreenCntrl extends GetxController
       final headers = {'Content-Type': 'application/json'};
       final body = {
         'UserToken': token,
-        "TransactionDate": getTodayOrTomorrow(),
+        "TransactionDate": getReadingDate(),
         "VehicleNumber": vehicleNoController.text.trim(),
         "TotalKM": vehicleKMController.text.trim(),
         "imageBase": base64Image,

@@ -149,12 +149,15 @@ class SalesReturnScreenCntrl extends GetxController
   /// Shows the date picker. Returns true when a date was picked (the screen
   /// then reloads), false when the picker was cancelled.
   Future<bool> chooseDate(BuildContext context) async {
+    // Up to today: a later day only showed an empty list
+    final DateTime today = DateTime.now();
     DateTime? pickedDate = await showDatePicker(
       context: context,
       // Opens on the day being shown
-      initialDate: selectedDate.value,
+      initialDate:
+          selectedDate.value.isAfter(today) ? today : selectedDate.value,
       firstDate: DateTime(1970),
-      lastDate: DateTime(2050),
+      lastDate: today,
       initialDatePickerMode: DatePickerMode.day,
       builder: (context, child) {
         return Theme(

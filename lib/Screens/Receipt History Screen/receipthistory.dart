@@ -189,8 +189,9 @@ class ReceiptHistoryScreen extends StatelessWidget {
     );
   }
 
-  /// A receipt. Pending ones can be tapped: to print (when the branch
-  /// prints receipts) or to enter the customer's code.
+  /// A receipt. Pending ones can be tapped: to print (only when printing is
+  /// switched on in the app, `kReceiptPrintingEnabled`, and the branch
+  /// prints receipts; it is off) or to enter the customer's code.
   Widget _receiptCard(dynamic item, {required bool pending}) {
     final ReceiptHistoryScreenCntrl c = receiptHistoryCntrl;
     final bool printing = c.printReceiptsEnable == true;

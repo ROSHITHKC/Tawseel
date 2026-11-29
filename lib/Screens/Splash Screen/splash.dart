@@ -23,14 +23,9 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> {
-  String userNAme = '';
-  String passWrd = '';
-  String userTOKEN = '';
   String? deviceID;
   String? tokenValidity;
   String? responseMsg;
-  String locationMessage = "";
-  String? errorMessage;
 
   /// The device ID, read once at start; the login page sends it.
   late final Future<void> _deviceIdReady;
@@ -185,19 +180,10 @@ class _SplashScreenState extends State<SplashScreen> {
   /// The error screen with [message] (it says something itself when the
   /// message is empty) and Try again.
   void _showServerError(String? message) {
-    errorMessage = message;
     Get.offAll(() => ServerErrorScreen(responseMsg: message),
         transition: Transition.fade);
   }
 
-  //-----------------------------------
-  checkLoginStatus() async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    userTOKEN = prefs.getString("UserToken") ?? "";
-    setState(() {});
-  }
-
-  //----------------------------------
 }
 
 /// Full-screen coffee background with a soft warm glow behind the logo.

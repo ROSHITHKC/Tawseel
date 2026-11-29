@@ -99,7 +99,7 @@ class VehicleTrackingScreen extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           child: _ReadingCard(
-                            date: c.getTodayOrTomorrow(),
+                            date: c.getReadingDate(),
                             vehicleController: c.vehicleNoController,
                             vehicleFixed: c.isVehicleNumberReadOnly,
                             vehicleLoading: c.myVehicleCntrl.isLoading.value &&
@@ -174,6 +174,16 @@ class _ReadingCard extends StatelessWidget {
     return '${dayLabel(day)} · ${DateFormat('d MMM yyyy').format(day)}';
   }
 
+  /// True between midnight and 4 AM, when the reading is saved for the day
+  /// before ([VehicleTrackingScreenCntrl.getReadingDate]).
+  bool get _forDayBefore {
+    final DateTime? day = DateTime.tryParse(date);
+    if (day == null) return false;
+    final DateTime now = DateTime.now();
+    return DateTime(day.year, day.month, day.day)
+        .isBefore(DateTime(now.year, now.month, now.day));
+  }
+
   @override
   Widget build(BuildContext context) {
     final BorderRadius radius = BorderRadius.circular(14);
@@ -196,6 +206,14 @@ class _ReadingCard extends StatelessWidget {
                     const SizedBox(height: 1),
                     Text(_dateText,
                         style: _inter(14.5, FontWeight.w600, DocColors.ink)),
+                    if (_forDayBefore) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        'Before 4 AM, a reading counts for the day before.',
+                        style:
+                            _inter(11.5, FontWeight.w500, DocColors.bronze),
+                      ),
+                    ],
                   ],
                 ),
               ),

@@ -62,13 +62,6 @@ TextStyle _inter(
 /// A value from the server as text ('' for null).
 String _text(dynamic value) => value == null ? '' : value.toString().trim();
 
-/// "the address is missing", "the mobile number and address are missing".
-String _missingText(List<String> parts) {
-  if (parts.length == 1) return 'the ${parts.first} is missing';
-  final String first = parts.sublist(0, parts.length - 1).join(', ');
-  return 'the $first and ${parts.last} are missing';
-}
-
 //----------------------------------------------------------- Customers screen
 
 class LocationScreen extends StatelessWidget {
@@ -181,7 +174,8 @@ class LocationScreen extends StatelessWidget {
         address: address,
         route: route,
         hasLocation: link.isNotEmpty,
-        canShare: mobile.isNotEmpty && link.isNotEmpty && address.isNotEmpty,
+        // Something to share besides the name
+        canShare: mobile.isNotEmpty || link.isNotEmpty || address.isNotEmpty,
         onCall: _call,
         onDirections: _openMap,
         onShare: _share,
@@ -228,27 +222,29 @@ class LocationScreen extends StatelessWidget {
     }
   }
 
-  /// Shares the name, mobile, location link and address (all four needed,
-  /// as before), in the same text format as before.
+  /// Shares the customer's name with the details they have: mobile, location
+  /// link and address (a customer without an address or location can be
+  /// shared too). With all of them, the text is the same as before.
   Future<void> _share() async {
     final String name = locationCntrl.customerNameController.text.trim();
     final String mobile = locationCntrl.mobileController.text.trim();
     final String link = locationCntrl.locationURLController.text.trim();
     final String address = locationCntrl.addressController.text.trim();
-    final List<String> missing = [
-      if (name.isEmpty) 'name',
-      if (mobile.isEmpty) 'mobile number',
-      if (link.isEmpty) 'location',
-      if (address.isEmpty) 'address',
-    ];
-    if (missing.isNotEmpty) {
-      toastMessage("Can't share: ${_missingText(missing)}.");
+    if (mobile.isEmpty && link.isEmpty && address.isEmpty) {
+      toastMessage("Nothing to share: the mobile number, location and address "
+          "are missing.");
       return;
     }
-    final String mobileContent = 'Mobile: $mobile\n';
+    final String text = [
+      name,
+      if (mobile.isNotEmpty) 'Mobile: $mobile',
+      // A blank line before the link, as before
+      if (link.isNotEmpty) '\nURL : $link',
+      if (address.isNotEmpty) 'Address : $address',
+    ].join('\n');
     try {
       await SharePlus.instance.share(ShareParams(
-        text: '$name\n$mobileContent\nURL : $link\nAddress : $address',
+        text: text,
         subject: 'NAHLA TAWSIL',
       ));
     } catch (_) {
