@@ -111,9 +111,7 @@ class LoginCntrl extends GetxController {
   /// Sends a new code to [otpMobile] once the countdown has finished.
   /// Returns true when it was sent.
   Future<bool> resendOtp() async {
-    if (isResendingOtp.value ||
-        resendSeconds.value > 0 ||
-        otpMobile.isEmpty) {
+    if (isResendingOtp.value || resendSeconds.value > 0 || otpMobile.isEmpty) {
       return false;
     }
     isResendingOtp.value = true;
@@ -187,13 +185,22 @@ class LoginCntrl extends GetxController {
     return (apiUrl == null || apiUrl.isEmpty) ? null : apiUrl;
   }
 
-  /// The push token must not block or break sign-in: wait at most 10 seconds
-  /// and sign in without it if it can't be fetched.
+  /// The push token must not block or break sign-in: it gives up after a
+  /// few seconds and signs in without it. On iOS, Firebase can only make the
+  /// token once Apple's push token (APNs) has arrived, which can take a
+  /// moment after the app starts, so it waits up to 5 seconds for that first.
   Future<String?> _pushToken() async {
     try {
-      return await FirebaseMessaging.instance
-          .getToken()
-          .timeout(const Duration(seconds: 10));
+      final FirebaseMessaging messaging = FirebaseMessaging.instance;
+      if (Platform.isIOS) {
+        String? apnsToken = await messaging.getAPNSToken();
+        for (int i = 0; apnsToken == null && i < 10; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+          apnsToken = await messaging.getAPNSToken();
+        }
+        if (apnsToken == null) return null;
+      }
+      return await messaging.getToken().timeout(const Duration(seconds: 10));
     } catch (_) {
       return null;
     }
@@ -250,8 +257,7 @@ class LoginCntrl extends GetxController {
     }
     final String otpToken = (data['OTPToken'] ?? '').toString().trim();
     if (otpToken.isEmpty) {
-      return const OtpReply.failed(
-          "Couldn't send the code. Please try again.");
+      return const OtpReply.failed("Couldn't send the code. Please try again.");
     }
     return OtpReply.ok(otpToken: otpToken);
   }
@@ -300,8 +306,7 @@ class LoginCntrl extends GetxController {
           data, "Sign-in failed. Please check the code and try again."));
     }
     // verifyOtp treats a missing UserToken as a failed sign-in.
-    return OtpReply.ok(
-        userToken: (data['UserToken'] ?? '').toString().trim());
+    return OtpReply.ok(userToken: (data['UserToken'] ?? '').toString().trim());
   }
 
 //------------------------------
