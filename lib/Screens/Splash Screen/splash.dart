@@ -157,7 +157,8 @@ class _SplashScreenState extends State<SplashScreen> {
       }
       responseMsg = (jsonResponse["message"] ?? "").toString();
       tokenValidity = jsonResponse["TokenValidity"]?.toString();
-      if (responseMsg == kAppOutdatedMessage) {
+      // "Application outdated": the update screen, which opens the store.
+      if (isAppOutdatedMessage(responseMsg)) {
         _showServerError(responseMsg);
       } else if (tokenValidity == "Valid") {
         Get.offAll(() => DashboardScreen(userToken: token),

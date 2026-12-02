@@ -36,6 +36,9 @@ dependencies:
   fluttertoast: ^9.1.0
   http:
   url_launcher:
+  # Android: Google Play's in-app update when the server says the app is
+  # outdated (update screen). iPhone opens the App Store page instead.
+  in_app_update: ^5.0.0
   intl: ^0.19.0
   # Barcode/QR scanner: ML Kit on Android, Apple Vision on iOS
   mobile_scanner: ^7.4.4
