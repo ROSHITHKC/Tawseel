@@ -372,8 +372,8 @@ class ReceiptScreenCntrl extends GetxController
     }
     if (permission == LocationPermission.deniedForever) {
       throw const _LocationProblem(
-          'Location access is blocked for Tawseel. Allow it in the phone '
-          'settings to load the customer list.');
+          'Location access is blocked for Nahla Tawseel. Allow it in the '
+          'phone settings to load the customer list.');
     }
     if (permission == LocationPermission.denied) {
       throw const _LocationProblem(

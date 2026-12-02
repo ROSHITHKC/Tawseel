@@ -23,7 +23,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return GetMaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Nahla Tawsil',
+      title: 'Nahla Tawseel',
       // Coffee theme (Nahla Online colours), so default widgets such as
       // dialogs, date pickers and progress bars match the screens.
       theme: ThemeData(

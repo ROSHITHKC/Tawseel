@@ -85,7 +85,8 @@ class ServerErrorScreen extends StatelessWidget {
                       if (outdated) ...[
                         const SizedBox(height: 6),
                         Text(
-                          'Install the latest Tawseel, then tap Check again.',
+                          'Install the latest Nahla Tawseel, then tap '
+                          'Check again.',
                           textAlign: TextAlign.center,
                           style: GoogleFonts.inter(
                             color: DocColors.text,

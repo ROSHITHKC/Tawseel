@@ -245,7 +245,7 @@ class LocationScreen extends StatelessWidget {
     try {
       await SharePlus.instance.share(ShareParams(
         text: text,
-        subject: 'NAHLA TAWSIL',
+        subject: 'Nahla Tawseel',
       ));
     } catch (_) {
       toastMessage("Couldn't open sharing.");

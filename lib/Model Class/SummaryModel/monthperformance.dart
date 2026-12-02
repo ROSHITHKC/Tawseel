@@ -1,33 +1,52 @@
 import 'dart:math';
 
-/// One month of the salesman's sales, shown on the Summary screen.
+/// One salary month of the salesman's sales, shown on the Summary screen.
 ///
-/// [dailySales] holds one figure per day from the 1st up to [today]; the
-/// days after today have no figure yet.
+/// A salary month runs from the 26th to the 25th of the next month
+/// (26 Nov – 25 Dec). getSummary sends the current one, and every row it
+/// sends is shown: the app filters nothing out. Days are counted from the
+/// first day of the salary month: day 1 is the 26th. [dailySales] holds one
+/// figure per day from day 1 up to [today]; the days after today have no
+/// figure yet.
 class MonthPerformance {
-  /// The month the figures are for (only the year and month are used).
-  final DateTime month;
+  /// First day of the salary month (a 26th).
+  final DateTime start;
 
-  /// Day of the month the figures run up to (1-based), normally today.
+  /// Number of days in the salary month (28 to 31).
+  final int daysInMonth;
+
+  /// Day of the salary month (1-based) the figures run up to, normally
+  /// today.
   final int today;
 
-  /// Sales per day: index 0 is the 1st of the month. Length is [today].
+  /// Sales per day: index 0 is [start]. Length is [today].
   final List<double> dailySales;
 
-  /// Sales target for the whole month; 0 when there is none (the screen
-  /// then leaves out everything about the target).
+  /// Sales target for the whole salary month; 0 when there is none (the
+  /// screen then leaves out everything about the target).
   final double monthTarget;
 
   const MonthPerformance({
-    required this.month,
+    required this.start,
+    required this.daysInMonth,
     required this.today,
     required this.dailySales,
     this.monthTarget = 0,
   });
 
-  /// The month of [now] from getSummary's reply: its Summary rows
-  /// ({"TransactionDate": "2026-11-24T00:00:00", "Amount": "1526.05"}) and
-  /// the month's target when the reply has one (MonthTarget).
+  /// First day (the 26th) of the salary month [date] falls in: the 26th of
+  /// its own month from the 26th on, else the 26th of the month before.
+  static DateTime salaryMonthStart(DateTime date) => date.day >= 26
+      ? DateTime(date.year, date.month, 26)
+      : DateTime(date.year, date.month - 1, 26);
+
+  /// Last day (the 25th) of the salary month that starts on [start].
+  static DateTime salaryMonthEnd(DateTime start) =>
+      DateTime(start.year, start.month + 1, 25);
+
+  /// The salary month in getSummary's reply: its Summary rows
+  /// ({"TransactionDate": "11-26-2026", "Amount": "34886.03"}) and the
+  /// month's target when the reply has one (MonthTarget).
   factory MonthPerformance.fromSummaryReply(
     Map<dynamic, dynamic> reply, {
     required DateTime now,
@@ -40,40 +59,63 @@ class MonthPerformance {
     );
   }
 
-  /// The month of [now] from getSummary's [rows]: each day's sales up to
-  /// today. A day without a row is 0; rows of another month are left out,
-  /// and several rows for one day are added up. Today is the phone's date,
-  /// or the last day the server has when that is later (a phone clock that
-  /// is behind).
+  /// The salary month in getSummary's [rows]: each day's sales up to today.
+  ///
+  /// Every row is used: several rows for one day are added up, and a day
+  /// without a row is 0. The salary month is the one the earliest row falls
+  /// in (the one of [now] when there are no rows yet); a row after its 25th
+  /// makes the chart longer instead of being left out. Today is the phone's
+  /// date in that month (its last day once the month is over), or the last
+  /// day the server has when that is later (a phone clock that is behind).
   factory MonthPerformance.fromSummary(
     List<dynamic> rows, {
     required DateTime now,
     double monthTarget = 0,
   }) {
-    final Map<int, double> byDay = {};
+    final List<MapEntry<DateTime, double>> sales = [];
     for (final dynamic row in rows) {
       if (row is! Map) continue;
       final DateTime? date = _dateOf(row['TransactionDate']);
-      if (date == null || date.year != now.year || date.month != now.month) {
-        continue;
-      }
-      byDay[date.day] = (byDay[date.day] ?? 0.0) + _amountOf(row['Amount']);
+      if (date == null) continue;
+      sales.add(MapEntry(date, _amountOf(row['Amount'])));
     }
-    int today = now.day;
+
+    DateTime first = DateTime(now.year, now.month, now.day);
+    if (sales.isNotEmpty) {
+      first = sales.first.key;
+      for (final MapEntry<DateTime, double> sale in sales) {
+        if (sale.key.isBefore(first)) first = sale.key;
+      }
+    }
+    final DateTime start = salaryMonthStart(first);
+    int days = _daysBetween(start, salaryMonthEnd(start)) + 1;
+
+    final Map<int, double> byDay = {};
+    for (final MapEntry<DateTime, double> sale in sales) {
+      final int day = _daysBetween(start, sale.key) + 1;
+      byDay[day] = (byDay[day] ?? 0.0) + sale.value;
+      if (day > days) days = day;
+    }
+
+    int today = (_daysBetween(start, now) + 1).clamp(1, days);
     for (final int day in byDay.keys) {
       if (day > today) today = day;
     }
     return MonthPerformance(
-      month: DateTime(now.year, now.month),
+      start: start,
+      daysInMonth: days,
       today: today,
       dailySales: [for (int day = 1; day <= today; day++) byDay[day] ?? 0.0],
       monthTarget: monthTarget > 0 ? monthTarget : 0.0,
     );
   }
 
-  int get daysInMonth => DateTime(month.year, month.month + 1, 0).day;
+  /// The date of [day] (day 1 is [start]).
+  DateTime dateOf(int day) =>
+      DateTime(start.year, start.month, start.day + day - 1);
 
-  DateTime dateOf(int day) => DateTime(month.year, month.month, day);
+  /// Last day of the salary month (normally the 25th).
+  DateTime get end => dateOf(daysInMonth);
 
   double salesOn(int day) =>
       day >= 1 && day <= dailySales.length ? dailySales[day - 1] : 0;
@@ -92,10 +134,10 @@ class MonthPerformance {
   /// Share of the month target reached so far (0.71 = 71%); can pass 1.
   double get achievement => monthTarget > 0 ? monthTotal / monthTarget : 0;
 
-  /// The month target spread evenly over the days of the month.
+  /// The month target spread evenly over the days of the salary month.
   double get dailyTarget => monthTarget / daysInMonth;
 
-  /// Sales per day so far, counting every day from the 1st to today.
+  /// Sales per day so far, counting every day from the 26th to today.
   double get dailyAverage =>
       dailySales.isEmpty ? 0 : monthTotal / dailySales.length;
 
@@ -109,8 +151,8 @@ class MonthPerformance {
   /// Share of the month gone by: where the total would be if on pace.
   double get expectedShare => today / daysInMonth;
 
-  /// Day of the month (1-based) with the highest sales; 0 when no day has
-  /// any sales yet.
+  /// Day of the salary month (1-based) with the highest sales; 0 when no
+  /// day has any sales yet.
   int get bestDay {
     var best = 0;
     for (var i = 0; i < dailySales.length; i++) {
@@ -123,20 +165,43 @@ class MonthPerformance {
   }
 }
 
-/// A date from the server. "2026-11-24T00:00:00" is read as written (24
-/// November), whatever the phone's time zone; other formats go through
-/// DateTime.tryParse.
+/// Whole days from [from] to [to], by the calendar (no daylight-saving
+/// surprises).
+int _daysBetween(DateTime from, DateTime to) =>
+    DateTime.utc(to.year, to.month, to.day)
+        .difference(DateTime.utc(from.year, from.month, from.day))
+        .inDays;
+
+/// A date from the server, read as written whatever the phone's time zone.
+/// getSummary sends month-day-year ("11-26-2026", the same order the app
+/// sends dates in); "2026-11-26T00:00:00" works too, and "/" instead of
+/// "-", or a time after the date. Other formats go through DateTime.tryParse.
 DateTime? _dateOf(dynamic value) {
   final String text = value == null ? '' : value.toString().trim();
-  final Match? ymd = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})').firstMatch(text);
+  final Match? ymd =
+      RegExp(r'^(\d{4})[-/](\d{1,2})[-/](\d{1,2})').firstMatch(text);
   if (ymd != null) {
-    return DateTime(
-      int.parse(ymd.group(1)!),
-      int.parse(ymd.group(2)!),
-      int.parse(ymd.group(3)!),
-    );
+    return _date(int.parse(ymd.group(1)!), int.parse(ymd.group(2)!),
+        int.parse(ymd.group(3)!));
   }
-  return DateTime.tryParse(text);
+  final Match? mdy =
+      RegExp(r'^(\d{1,2})[-/](\d{1,2})[-/](\d{4})').firstMatch(text);
+  if (mdy != null) {
+    return _date(int.parse(mdy.group(3)!), int.parse(mdy.group(1)!),
+        int.parse(mdy.group(2)!));
+  }
+  final DateTime? parsed = DateTime.tryParse(text);
+  return parsed == null
+      ? null
+      : DateTime(parsed.year, parsed.month, parsed.day);
+}
+
+/// The date [year]-[month]-[day], or null when there is no such day.
+DateTime? _date(int year, int month, int day) {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  final DateTime date = DateTime(year, month, day);
+  // 31 November would roll over into December
+  return date.month == month ? date : null;
 }
 
 /// An amount from the server: a number, or text such as "1526.05" or

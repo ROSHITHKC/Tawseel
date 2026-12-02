@@ -15,7 +15,7 @@
 
 
 
-    <application android:label="Tawseel" android:name="${applicationName}" android:icon="@mipmap/launcher_icon" android:usesCleartextTraffic="true">
+    <application android:label="Nahla Tawseel" android:name="${applicationName}" android:icon="@mipmap/launcher_icon" android:usesCleartextTraffic="true">
         <service android:name="com.google.firebase.messaging.FirebaseMessagingService" android:permission="android.permission.BIND_JOB_SERVICE">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />

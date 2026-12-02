@@ -8,10 +8,11 @@ import 'package:nahlatawsil/Util/Network/network_helper.dart';
 import 'package:nahlatawsil/Util/Toast%20Message/toastmsg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The Summary screen's figures: this month's sales per day, from
-/// getSummary (and the month's target once the reply has MonthTarget).
+/// The Summary screen's figures: the salary month's sales per day (the 26th
+/// to the 25th), from getSummary (and the month's target once the reply has
+/// MonthTarget).
 class SummaryScreenCntrl extends GetxController {
-  /// This month's figures; null until a load has worked.
+  /// The salary month's figures; null until a load has worked.
   MonthPerformance? summary;
 
   /// True while the figures load.

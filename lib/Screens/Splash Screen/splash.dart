@@ -120,8 +120,9 @@ class _SplashScreenState extends State<SplashScreen> {
   Future<void> checkServerStatus() async {
     const String applicationToken =
         "8F1f84St4PGif2rrfZd7e/*3662293u09mfwdscmNLPO]77lUa73Q57";
-    // The version the server checks ("Application outdated"). Keep it the
-    // same as the version in pubspec.yaml, and set the server to match.
+    // The version the server checks ("Application outdated"). It stays 6.0.0
+    // on purpose, apart from the store version in pubspec.yaml (6.2.0 since
+    // 2 Dec 2026): change it only together with the server's setting.
     const String currentAppVersion = "6.0.0";
     try {
       final prefs = await SharedPreferences.getInstance();

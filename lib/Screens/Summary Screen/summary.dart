@@ -34,9 +34,10 @@ final NumberFormat _amountFormat = NumberFormat('#,##0.00', 'en_US');
 
 //----------------------------------------------------------- Summary screen
 
-/// Performance summary for the month: this month's sales (against the
-/// target when there is one), today's sales, the daily average and a
-/// day-wise chart. The figures come from getSummary (SummaryScreenCntrl).
+/// Performance summary for the salary month (the 26th to the 25th): the
+/// month's sales (against the target when there is one), today's sales, the
+/// daily average and a day-wise chart. The figures come from getSummary
+/// (SummaryScreenCntrl), all of them, without filtering.
 class SummaryScreen extends StatefulWidget {
   final String? currency;
   const SummaryScreen({super.key, this.currency});
@@ -69,8 +70,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
         body: GetBuilder<SummaryScreenCntrl>(
           builder: (_) {
             final MonthPerformance? d = _cntrl.summary;
-            final String period =
-                DateFormat('MMMM yyyy').format(d?.month ?? DateTime.now());
+            final String period = _periodText(d);
             return RefreshIndicator(
               color: AppColors.customClr,
               edgeOffset: media.padding.top,
@@ -110,6 +110,19 @@ class _SummaryScreenState extends State<SummaryScreen> {
         ),
       ),
     );
+  }
+
+  /// The salary month shown: "26 Nov – 25 Dec 2026", or
+  /// "26 Dec 2026 – 25 Jan 2027" across a year. While the figures load, the
+  /// salary month of today.
+  static String _periodText(MonthPerformance? d) {
+    final DateTime start =
+        d?.start ?? MonthPerformance.salaryMonthStart(DateTime.now());
+    final DateTime end = d?.end ?? MonthPerformance.salaryMonthEnd(start);
+    final String from =
+        DateFormat(start.year == end.year ? 'd MMM' : 'd MMM yyyy')
+            .format(start);
+    return '$from – ${DateFormat('d MMM yyyy').format(end)}';
   }
 
   /// The month card, today's sales and the daily average, and the chart.
@@ -979,6 +992,7 @@ class _DailyBarChart extends StatelessWidget {
               size: Size(width, _plotHeight + _labelBand),
               painter: _BarsPainter(
                 values: data.dailySales,
+                start: data.start,
                 daysInMonth: data.daysInMonth,
                 selectedDay: selectedDay,
                 dailyTarget: data.dailyTarget,
@@ -997,6 +1011,9 @@ class _DailyBarChart extends StatelessWidget {
 
 class _BarsPainter extends CustomPainter {
   final List<double> values;
+
+  /// First day of the salary month (bar 1), for the date labels.
+  final DateTime start;
   final int daysInMonth;
   final int selectedDay;
   final double dailyTarget;
@@ -1007,6 +1024,7 @@ class _BarsPainter extends CustomPainter {
 
   _BarsPainter({
     required this.values,
+    required this.start,
     required this.daysInMonth,
     required this.selectedDay,
     required this.dailyTarget,
@@ -1073,18 +1091,28 @@ class _BarsPainter extends CustomPainter {
       }
     }
 
-    // Day labels: 1, 5, 10 ... the last day, and the selected day in bold
+    // Date labels under the bars: the first day (26), the 1st and every
+    // 5th day up to the 25th, the last day, and the selected day in bold.
+    // Bar 1 is the 26th, so a bar's label is its date, not its number.
+    int dateOf(int day) =>
+        DateTime(start.year, start.month, start.day + day - 1).day;
     final double labelY = plotHeight + 11;
     double centerOf(int day) => plotLeft + (day - 0.5) * slot;
-    for (final day in {1, 5, 10, 15, 20, 25, daysInMonth}) {
+    for (int day = 1; day <= daysInMonth; day++) {
+      final int date = dateOf(day);
+      final bool labelled = day == 1 ||
+          day == daysInMonth ||
+          date == 1 ||
+          (date % 5 == 0 && date <= 25);
+      if (!labelled) continue;
       if ((day - selectedDay).abs() <= 2) continue;
       if (day != daysInMonth && daysInMonth - day < 3) continue;
-      _text(canvas, '$day', axisStyle, Offset(centerOf(day), labelY),
+      _text(canvas, '$date', axisStyle, Offset(centerOf(day), labelY),
           _Align.center,
           minX: plotLeft - 4, maxX: size.width);
     }
     if (selectedDay >= 1) {
-      _text(canvas, '$selectedDay', axisStrong,
+      _text(canvas, '${dateOf(selectedDay)}', axisStrong,
           Offset(centerOf(selectedDay), labelY), _Align.center,
           minX: plotLeft - 4, maxX: size.width);
     }
@@ -1094,6 +1122,7 @@ class _BarsPainter extends CustomPainter {
   bool shouldRepaint(_BarsPainter old) =>
       old.selectedDay != selectedDay ||
       old.values != values ||
+      old.start != start ||
       old.dailyTarget != dailyTarget ||
       old.daysInMonth != daysInMonth;
 

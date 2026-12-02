@@ -194,10 +194,9 @@ class _DocSummary extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // The whole name, on as many lines as it needs
                     Text(
                       d.customer.isEmpty ? 'Unknown customer' : d.customer,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
                         color: DocColors.ink,
                         fontSize: 16,

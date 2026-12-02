@@ -640,8 +640,8 @@ class _ScannerError extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               denied
-                  ? 'Allow camera access for Tawseel in Settings, then tap '
-                      'Try again. Or type the invoice number.'
+                  ? 'Allow camera access for Nahla Tawseel in Settings, then '
+                      'tap Try again. Or type the invoice number.'
                   : 'Close other apps that use the camera and try again, or '
                       'type the invoice number.',
               textAlign: TextAlign.center,

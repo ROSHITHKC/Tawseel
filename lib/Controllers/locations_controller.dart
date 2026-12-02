@@ -116,8 +116,8 @@ class LocationScreenCntrl extends GetxController
         permission = await Geolocator.requestPermission();
       }
       if (permission == LocationPermission.deniedForever) {
-        return 'Location access is blocked for Tawseel. Allow it in the '
-            'phone settings to save the customer location.';
+        return 'Location access is blocked for Nahla Tawseel. Allow it in '
+            'the phone settings to save the customer location.';
       }
       if (permission == LocationPermission.denied) {
         return 'Allow location access to save the customer location.';
