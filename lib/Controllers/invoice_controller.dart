@@ -8,6 +8,7 @@ import 'package:nahlatawsil/Util/Toast%20Message/toastmsg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nahlatawsil/Util/Network/network_helper.dart';
 import 'package:nahlatawsil/Util/Widgets/money_text.dart' show kCurrencyKey;
+import 'package:nahlatawsil/Util/Widgets/sales_doc.dart' show salesDocLastDay;
 
 class InvoiceScreenCntrl extends GetxController
     with GetSingleTickerProviderStateMixin {
@@ -239,15 +240,15 @@ class InvoiceScreenCntrl extends GetxController
   /// Shows the date picker. Returns true when a date was picked (the screen
   /// then reloads), false when the picker was cancelled.
   Future<bool> chooseDate(BuildContext context) async {
-    // Up to today: a later day only showed an empty list
-    final DateTime today = DateTime.now();
+    // Up to 90 days ahead, for upcoming invoices and orders
+    final DateTime lastDay = salesDocLastDay();
     DateTime? pickedDate = await showDatePicker(
       context: context,
       // Opens on the day being shown
       initialDate:
-          selectedDate.value.isAfter(today) ? today : selectedDate.value,
+          selectedDate.value.isAfter(lastDay) ? lastDay : selectedDate.value,
       firstDate: DateTime(1970),
-      lastDate: today,
+      lastDate: lastDay,
       initialDatePickerMode: DatePickerMode.day,
       builder: (context, child) {
         return Theme(

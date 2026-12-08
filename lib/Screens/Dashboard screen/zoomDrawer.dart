@@ -16,6 +16,7 @@ import '../Collection Screen/collection.dart';
 import '../Fuel Screen/fuel.dart';
 import '../Invoice Screen/invoice.dart';
 import '../Customer Location Screen/custlocation.dart';
+import '../Drive Route Screen/driveroute.dart';
 import '../My Delivery Screen/mydelivery.dart';
 import '../Outstanding Screen/outstanding.dart';
 import '../Profile Screen/profile.dart';
@@ -90,6 +91,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   // Indexes in navigateToScreen(). Profile opens from the header avatar.
   static const int _profileIndex = 11;
   static const int _vehicleTrackingIndex = 12;
+  static const int _todaysRouteIndex = 13;
 
   // Services, one titled card per group
   static const List<_ServiceGroup> _serviceGroups = [
@@ -97,6 +99,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       _ServiceItem(0, "Invoices", "assets/icons/svc_invoices.png"),
       _ServiceItem(1, "Orders", "assets/icons/svc_orders.png"),
       _ServiceItem(4, "My Delivery", "assets/icons/svc_my_delivery.png"),
+      _ServiceItem(_todaysRouteIndex, "Today's Route",
+          "assets/icons/svc_todays_route.png"),
     ]),
     _ServiceGroup("Customers & Collections", [
       _ServiceItem(6, "Customers", "assets/icons/svc_customers.png"),
@@ -174,6 +178,13 @@ class _DashboardScreenState extends State<DashboardScreen>
     } else if (index == 8) {
       Get.to(
         () => MyVehicleScreen(),
+        transition: Transition.fadeIn,
+        duration: Duration(milliseconds: 350),
+        curve: Curves.easeInOut,
+      );
+    } else if (index == _todaysRouteIndex) {
+      Get.to(
+        () => DriveRouteScreen(currencY: currencY),
         transition: Transition.fadeIn,
         duration: Duration(milliseconds: 350),
         curve: Curves.easeInOut,

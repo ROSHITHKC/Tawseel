@@ -337,8 +337,9 @@ class _ListHeader extends StatelessWidget {
   }
 }
 
-/// The day being shown ("Today", "Yesterday", "Mon, 23 Nov", or "23 Nov 2025"
-/// in another year) with a calendar icon; opens the date picker.
+/// The day being shown ("Today", "Yesterday", "Tomorrow", "Mon, 23 Nov", or
+/// "23 Nov 2025" in another year) with a calendar icon; opens the date
+/// picker.
 class _DateButton extends StatelessWidget {
   final DateTime date;
   final VoidCallback onTap;
@@ -352,6 +353,7 @@ class _DateButton extends StatelessWidget {
         .inDays;
     if (days == 0) return 'Today';
     if (days == 1) return 'Yesterday';
+    if (days == -1) return 'Tomorrow';
     // The year only for another year, so the title keeps its room
     if (date.year == now.year) return DateFormat('EEE, d MMM').format(date);
     return DateFormat('d MMM yyyy').format(date);

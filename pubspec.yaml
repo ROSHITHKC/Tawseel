@@ -16,7 +16,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 6.2.0+12 #5.0.2+2
+version: 6.3.0+13 #5.0.2+2
 
 environment:
   sdk: ">=3.1.4 <4.0.0"
@@ -61,6 +61,10 @@ dependencies:
   # 5.2.1 fixes an Android "isn't responding" freeze when asking for the
   # position (geolocator issue #1795). Cash Receipts asks for it on open.
   geolocator_android: ^5.2.1
+  # Today's Route map: MapLibre showing OpenFreeMap's street map (no API
+  # key). 0.27.x works with iOS 13+ (0.28 needs iOS 15.5). Its Android
+  # side needs JDK 21 to build.
+  maplibre_gl: ^0.27.1
 
 dev_dependencies:
   flutter_test:
@@ -133,6 +137,7 @@ flutter:
     - assets/icons/svc_outstanding.png
     - assets/icons/svc_receipts.png
     - assets/icons/svc_sales_return.png
+    - assets/icons/svc_todays_route.png
     - assets/icons/svc_vehicle_tracking.png
     - assets/images/SAR.png
     - assets/images/nahla-tawseel-horizontal-reverse.png

@@ -116,6 +116,17 @@ String statusKey(String status) {
       .trim();
 }
 
+/// How many days ahead the Invoices & Orders calendar goes: upcoming
+/// invoices and orders are dated in the future (Roshith, 6 Dec 2026). It
+/// used to end at today.
+const int kSalesDocDaysAhead = 90;
+
+/// The last day the Invoices & Orders calendar offers.
+DateTime salesDocLastDay() {
+  final DateTime now = DateTime.now();
+  return DateTime(now.year, now.month, now.day + kSalesDocDaysAhead);
+}
+
 /// A status the app doesn't know: shown as the server sends it.
 DocStatusStyle _otherStatus(
   String status, {

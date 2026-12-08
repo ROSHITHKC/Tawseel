@@ -2,6 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:nahlatawsil/Util/AppColors/appcolors.dart';
 import 'package:nahlatawsil/Util/Loading/skeleton.dart';
+import 'package:nahlatawsil/Util/Network/delivery_api.dart' show DeliveryReply;
+import 'package:nahlatawsil/Util/Toast%20Message/toastmsg.dart' show snackBars;
+import 'package:nahlatawsil/Util/Validation/invoice_input.dart'
+    show validateInvoiceNumber;
+import 'package:nahlatawsil/Util/Widgets/coffee_widgets.dart'
+    show CoffeeActionButton, CoffeeSecondaryButton;
 import 'package:nahlatawsil/Util/Widgets/money_text.dart';
 import 'package:nahlatawsil/Util/Widgets/sales_doc.dart';
 
@@ -10,7 +16,8 @@ const double _overlap = 44;
 
 /// Invoice or order details: who it's for, the total and status (passed
 /// from the list, so they show at once), then the items. Pull down to load
-/// the items again.
+/// the items again. An invoice that isn't scanned yet can be marked as
+/// scanned from here ([onMarkScanned]).
 class SalesDocDetailsPage extends StatelessWidget {
   final SalesDocKind kind;
 
@@ -27,6 +34,12 @@ class SalesDocDetailsPage extends StatelessWidget {
   final List<dynamic> items;
   final Future<void> Function() onRefresh;
 
+  /// Invoices only: saves the delivery with how it was paid ("Other" or
+  /// "Shop"), the call My Delivery makes. While it's given and the invoice
+  /// isn't scanned yet, Mark as scanned sits under the status ("Not
+  /// scanned") in the summary card.
+  final Future<DeliveryReply?> Function(String paymentType)? onMarkScanned;
+
   const SalesDocDetailsPage({
     super.key,
     required this.kind,
@@ -37,11 +50,38 @@ class SalesDocDetailsPage extends StatelessWidget {
     required this.failed,
     required this.items,
     required this.onRefresh,
+    this.onMarkScanned,
   });
+
+  /// Mark as scanned: the payment type sheet, which saves the delivery; then
+  /// the server's message.
+  Future<void> _markScanned(
+    BuildContext context,
+    SalesDoc doc,
+    Future<DeliveryReply?> Function(String paymentType) save,
+  ) async {
+    final DeliveryReply? reply = await showMarkScannedSheet(
+      context,
+      doc: doc,
+      currency: currency,
+      save: save,
+    );
+    if (reply != null && reply.saved) snackBars(reply.message);
+  }
 
   @override
   Widget build(BuildContext context) {
     final MediaQueryData media = MediaQuery.of(context);
+    final SalesDoc? shown = doc;
+    final Future<DeliveryReply?> Function(String paymentType)? markScanned =
+        onMarkScanned;
+    VoidCallback? markTap;
+    if (markScanned != null &&
+        shown != null &&
+        !kind.statusStyle(shown.status).done &&
+        validateInvoiceNumber(shown.number) == null) {
+      markTap = () => _markScanned(context, shown, markScanned);
+    }
     return CoffeeStatusBar(
       child: Scaffold(
         backgroundColor: DocColors.page,
@@ -94,6 +134,7 @@ class SalesDocDetailsPage extends StatelessWidget {
                       doc: doc,
                       currency: currency,
                       itemCount: loading || failed ? null : items.length,
+                      onMarkScanned: markTap,
                     ),
                   ),
                 ],
@@ -125,17 +166,22 @@ class _DocSummary extends StatelessWidget {
   final String currency;
   final int? itemCount; // null while the items load
 
+  /// Shows Mark as scanned under the status (invoices not scanned yet).
+  final VoidCallback? onMarkScanned;
+
   const _DocSummary({
     required this.kind,
     required this.number,
     required this.doc,
     required this.currency,
     required this.itemCount,
+    this.onMarkScanned,
   });
 
   @override
   Widget build(BuildContext context) {
     final SalesDoc? d = doc;
+    final VoidCallback? markScanned = onMarkScanned;
     final String no = d != null && d.number.isNotEmpty ? d.number : number;
     final String title = no.isEmpty ? kind.numberLabel : '${kind.numberLabel} #$no';
 
@@ -224,6 +270,10 @@ class _DocSummary extends StatelessWidget {
             color: DocColors.hairline,
           ),
           Row(
+            // With Mark as scanned under the status, Total stays at the top
+            crossAxisAlignment: markScanned == null
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Column(
@@ -251,13 +301,70 @@ class _DocSummary extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: pillMax),
-                child: DocStatusPill(style: kind.statusStyle(d.status)),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: pillMax),
+                    child: DocStatusPill(style: kind.statusStyle(d.status)),
+                  ),
+                  if (markScanned != null) ...[
+                    const SizedBox(height: 10),
+                    MarkScannedButton(onTap: markScanned),
+                  ],
+                ],
               ),
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Mark as scanned, right under the status of an invoice that isn't scanned
+/// yet ("Not scanned"). Also used on Today's Route.
+class MarkScannedButton extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const MarkScannedButton({super.key, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final BorderRadius radius = BorderRadius.circular(12);
+    return Material(
+      color: DocColors.selected,
+      borderRadius: radius,
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: SizedBox(
+            height: 44,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.local_shipping_rounded,
+                  size: 18,
+                  color: Color(0xFFE3C9A3),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Mark as scanned',
+                  maxLines: 1,
+                  style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -557,6 +664,354 @@ class _ItemsSkeleton extends StatelessWidget {
                   ),
                 ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+//----------------------------------------------------------- Mark as scanned
+
+/// Mark as scanned for the invoice [doc]: asks how it was paid ("Other" or
+/// "Paid at shop") and saves the delivery with [save] (postDeliveryInvoices,
+/// as My Delivery does). Returns the reply once saved; null when the sheet
+/// was closed without saving. Used by Invoice details and Today's Route.
+Future<DeliveryReply?> showMarkScannedSheet(
+  BuildContext context, {
+  required SalesDoc doc,
+  required String currency,
+  required Future<DeliveryReply?> Function(String paymentType) save,
+}) {
+  return showModalBottomSheet<DeliveryReply>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    enableDrag: false,
+    backgroundColor: Colors.transparent,
+    builder: (_) => _MarkScannedSheet(doc: doc, currency: currency, save: save),
+  );
+}
+
+/// Asks how the invoice was paid ("Other" or "Paid at shop", as in My
+/// Delivery), then saves the delivery with [save]. Closes with the reply
+/// once saved; stays open, with the reason, when it wasn't. It can't be
+/// closed while saving.
+class _MarkScannedSheet extends StatefulWidget {
+  final SalesDoc doc;
+  final String currency;
+  final Future<DeliveryReply?> Function(String paymentType) save;
+
+  const _MarkScannedSheet({
+    required this.doc,
+    required this.currency,
+    required this.save,
+  });
+
+  @override
+  State<_MarkScannedSheet> createState() => _MarkScannedSheetState();
+}
+
+class _MarkScannedSheetState extends State<_MarkScannedSheet> {
+  /// "Other" or "Shop"; none until one is picked.
+  String? _type;
+  bool _saving = false;
+  String? _error;
+
+  void _pick(String type) {
+    if (_saving) return;
+    setState(() {
+      _type = type;
+      _error = null;
+    });
+  }
+
+  Future<void> _save() async {
+    final String? type = _type;
+    if (type == null || _saving) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final DeliveryReply? reply = await widget.save(type);
+    if (!mounted) return;
+    if (reply != null && reply.saved) {
+      _closeWith(reply);
+      return;
+    }
+    setState(() {
+      _saving = false;
+      // No reply: the session expired and the app is signing out
+      _error = reply?.message;
+    });
+  }
+
+  /// Closes this sheet only, with [reply] as its result.
+  void _closeWith(DeliveryReply reply) {
+    final ModalRoute<dynamic>? route = ModalRoute.of(context);
+    if (route == null) return;
+    if (route.isCurrent) {
+      Navigator.of(context).pop(reply);
+    } else if (route.isActive) {
+      // Something was opened over it: take out just the sheet
+      Navigator.of(context).removeRoute(route);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final MediaQueryData media = MediaQuery.of(context);
+    final SalesDoc d = widget.doc;
+    final String? error = _error;
+    return PopScope(
+      // Stays open while saving
+      canPop: !_saving,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(20, 10, 20, 12 + media.padding.bottom),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: DocColors.chipBorder,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Center(
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: AppColors.coffeeGradient,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.local_shipping_rounded,
+                    color: Colors.white,
+                    size: 27,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Mark as scanned',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  color: DocColors.ink,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Saves the delivery of this invoice, the same as scanning it '
+                'in My Delivery.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  color: DocColors.muted,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w400,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 18),
+              // The invoice being delivered
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: DocColors.beige,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            d.customer.isEmpty
+                                ? 'Unknown customer'
+                                : d.customer,
+                            style: GoogleFonts.inter(
+                              color: DocColors.ink,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                              height: 1.25,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            'Invoice #${d.number}',
+                            style: GoogleFonts.inter(
+                              color: DocColors.muted,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    MoneyText(d.amount, currency: widget.currency, fontSize: 16),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                'Payment type',
+                style: GoogleFonts.inter(
+                  color: DocColors.ink,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _PaymentTypeButton(
+                      label: 'Other',
+                      icon: Icons.more_horiz_rounded,
+                      selected: _type == 'Other',
+                      onTap: _saving ? null : () => _pick('Other'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _PaymentTypeButton(
+                      label: 'Paid at shop',
+                      icon: Icons.storefront_rounded,
+                      selected: _type == 'Shop',
+                      onTap: _saving ? null : () => _pick('Shop'),
+                    ),
+                  ),
+                ],
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      size: 18,
+                      color: DocColors.alert,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        error,
+                        style: GoogleFonts.inter(
+                          color: DocColors.alert,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: CoffeeSecondaryButton(
+                      label: 'Cancel',
+                      onTap: _saving ? null : () => Navigator.of(context).pop(),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: CoffeeActionButton(
+                      icon: Icons.check_rounded,
+                      label: 'Save delivery',
+                      busyLabel: 'Saving…',
+                      busy: _saving,
+                      // Faded until a payment type is picked
+                      onTap: _type == null ? null : _save,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Other" or "Paid at shop", like My Delivery's payment type buttons.
+class _PaymentTypeButton extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  const _PaymentTypeButton({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final RoundedRectangleBorder shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+      side: BorderSide(
+        color: selected ? DocColors.selected : DocColors.chipBorder,
+      ),
+    );
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? DocColors.selected : Colors.white,
+        shape: shape,
+        child: InkWell(
+          customBorder: shape,
+          onTap: onTap,
+          child: SizedBox(
+            height: 60,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 20,
+                  color: selected ? const Color(0xFFE3C9A3) : DocColors.bronze,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    color: selected ? Colors.white : DocColors.text,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

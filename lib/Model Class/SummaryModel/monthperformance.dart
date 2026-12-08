@@ -5,14 +5,16 @@ import 'dart:math';
 /// A salary month runs from the 26th to the 25th of the next month
 /// (26 Nov – 25 Dec). getSummary sends the current one, and every row it
 /// sends is shown: the app filters nothing out. Days are counted from the
-/// first day of the salary month: day 1 is the 26th. [dailySales] holds one
-/// figure per day from day 1 up to [today]; the days after today have no
-/// figure yet.
+/// first day shown: day 1 is the 26th, or an earlier day the server sends.
+/// [dailySales] holds one figure per day from day 1 up to [today]; the days
+/// after today have no figure yet.
 class MonthPerformance {
-  /// First day of the salary month (a 26th).
+  /// First day shown: the salary month's 26th, or the first row's date when
+  /// the server sends days before it.
   final DateTime start;
 
-  /// Number of days in the salary month (28 to 31).
+  /// Number of days shown: the salary month (28 to 31 days), plus any days
+  /// the server sends before or after it.
   final int daysInMonth;
 
   /// Day of the salary month (1-based) the figures run up to, normally
@@ -62,11 +64,14 @@ class MonthPerformance {
   /// The salary month in getSummary's [rows]: each day's sales up to today.
   ///
   /// Every row is used: several rows for one day are added up, and a day
-  /// without a row is 0. The salary month is the one the earliest row falls
-  /// in (the one of [now] when there are no rows yet); a row after its 25th
-  /// makes the chart longer instead of being left out. Today is the phone's
-  /// date in that month (its last day once the month is over), or the last
-  /// day the server has when that is later (a phone clock that is behind).
+  /// without a row is 0. The salary month is the one the latest row falls
+  /// in (the one of [now] when there are no rows yet). Rows outside it are
+  /// shown, never left out: a row before its 26th makes the chart start on
+  /// that day, and a row after its 25th makes the chart longer. (Until
+  /// 6 Dec 2026 the month was the earliest row's: a reply starting on
+  /// 22 Nov gave "26 Oct – 6 Dec", day 42 of 42.) Today is the phone's date
+  /// in that range (its last day once it is over), or the last day the
+  /// server has when that is later (a phone clock that is behind).
   factory MonthPerformance.fromSummary(
     List<dynamic> rows, {
     required DateTime now,
@@ -81,14 +86,18 @@ class MonthPerformance {
     }
 
     DateTime first = DateTime(now.year, now.month, now.day);
+    DateTime last = first;
     if (sales.isNotEmpty) {
       first = sales.first.key;
+      last = first;
       for (final MapEntry<DateTime, double> sale in sales) {
         if (sale.key.isBefore(first)) first = sale.key;
+        if (sale.key.isAfter(last)) last = sale.key;
       }
     }
-    final DateTime start = salaryMonthStart(first);
-    int days = _daysBetween(start, salaryMonthEnd(start)) + 1;
+    final DateTime monthStart = salaryMonthStart(last);
+    final DateTime start = first.isBefore(monthStart) ? first : monthStart;
+    int days = _daysBetween(start, salaryMonthEnd(monthStart)) + 1;
 
     final Map<int, double> byDay = {};
     for (final MapEntry<DateTime, double> sale in sales) {
@@ -137,7 +146,8 @@ class MonthPerformance {
   /// The month target spread evenly over the days of the salary month.
   double get dailyTarget => monthTarget / daysInMonth;
 
-  /// Sales per day so far, counting every day from the 26th to today.
+  /// Sales per day so far, counting every day from the first day shown
+  /// (normally the 26th) to today.
   double get dailyAverage =>
       dailySales.isEmpty ? 0 : monthTotal / dailySales.length;
 
