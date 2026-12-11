@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:package_info_plus/package_info_plus.dart' show PackageInfo;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -120,11 +121,11 @@ class _SplashScreenState extends State<SplashScreen> {
   Future<void> checkServerStatus() async {
     const String applicationToken =
         "8F1f84St4PGif2rrfZd7e/*3662293u09mfwdscmNLPO]77lUa73Q57";
-    // The version the server checks ("Application outdated"). It stays 6.0.0
-    // on purpose, apart from the store version in pubspec.yaml: change it
-    // only together with the server's setting.
-    const String currentAppVersion = "6.0.0";
     try {
+      // The version the server checks ("Application outdated"): the app's
+      // own version from pubspec.yaml ("version: 6.3.1+14" sends "6.3.1"),
+      // so a phone that has updated always sends the new version.
+      final String appVersion = await _appVersion();
       final prefs = await SharedPreferences.getInstance();
       final apiUrl = prefs.getString('apiUrl') ?? "";
       final token = prefs.getString('UserToken');
@@ -136,7 +137,7 @@ class _SplashScreenState extends State<SplashScreen> {
       final body = {
         "ApplicationToken": applicationToken,
         "Platform": Platform.isAndroid ? "A" : "I",
-        "ApplicationVersion": currentAppVersion,
+        "ApplicationVersion": appVersion,
         "UserToken": token,
       };
       final response = await http
@@ -178,6 +179,21 @@ class _SplashScreenState extends State<SplashScreen> {
       _showServerError(friendlyErrorMessage(e));
     }
   }
+
+  /// The app's version as the stores show it ("6.3.1"); [_fallbackVersion]
+  /// if the phone can't say (it shouldn't happen).
+  Future<String> _appVersion() async {
+    try {
+      final String version = (await PackageInfo.fromPlatform()).version.trim();
+      if (version.isNotEmpty) return version;
+    } catch (_) {
+      // The fallback below
+    }
+    return _fallbackVersion;
+  }
+
+  /// Keep it the same as pubspec.yaml's version (without the "+" part).
+  static const String _fallbackVersion = '6.3.1';
 
   /// The error screen with [message] (it says something itself when the
   /// message is empty) and Try again.
